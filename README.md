@@ -1,2 +1,76 @@
 # Python-daily
-One Python module per day, building toward a dependency resolver: graphs, topological sort, cycle detection, version constraints, and package metadata parsing. Practice for Linux and packaging engineering.
+
+One Python module per day, building toward a **dependency resolver**: graphs, topological sort, cycle detection, version constraints, and package metadata parsing. Practice for Linux and packaging engineering.
+
+Unlike a collection of independent scripts, these entries build on each other: Day 2 extends Day 1's graph, Day 3 uses Day 2's sort, and so on. Each day ships a module, a pytest test file, and a README, and the code compounds over the series.
+
+## Purpose
+
+- Practice real Python for Linux and packaging work
+- Build one substantial artifact (a working dependency resolver) instead of scattered toys
+- Work up through the layers of a resolver: graph, sort, cycles, versions, metadata
+- Type hints and docstrings throughout; no third-party dependencies except pytest
+
+## Layers
+
+The series moves through five layers. Each one builds on the previous.
+
+| Layer | What it adds | Typical tools |
+|-------|--------------|---------------|
+| **Graph** | Nodes, edges, direct-dependency lookup | `dict`, `set`, `dataclasses` |
+| **Sort** | Install order (Kahn's algorithm or DFS) | `collections.deque`, recursion |
+| **Cycles** | Detect and report the actual cycle path | DFS with a stack, or Kahn's leftover nodes |
+| **Versions** | Parse `pkg >= 1.2, < 2.0` and check constraints | tuples, comparison, a hand-written parser |
+| **Metadata** | Read `METADATA` / `pyproject.toml`-style files | `tomllib` (3.11+) or a hand-rolled parser |
+
+## Roadmap and progress
+
+The plan is a rough guide. The order may change depending on what each day teaches.
+
+| Day | Module | What it covers | Status |
+|-----|--------|----------------|--------|
+| 01 | [`depgraph`](day-01-depgraph/) | Graph class, parser for `package: dep1, dep2` | ✅ Done |
+| 02 | `toposort` | Install order via Kahn's algorithm or DFS | ⬜ Planned |
+| 03 | `cycles` | Cycle detection with full path reporting | ⬜ Planned |
+| 04 | `versions` | Version constraint parsing and satisfaction | ⬜ Planned |
+| 05 | `metadata` | Read simple package metadata from files | ⬜ Planned |
+
+
+## Structure
+
+Each day lives in its own self-contained folder:
+
+```text
+Python-daily/
+├── README.md
+├── run_tests.sh
+├── .gitignore
+├── day-01-depgraph/
+│   ├── depgraph.py
+│   ├── test_depgraph.py
+│   └── README.md
+└── day-02-toposort/
+    └── ...
+```
+
+When a day needs an earlier module, that file is copied into the new day's folder and extended there. Every folder can be run and tested on its own, with no `PYTHONPATH` tricks, and each day stays a snapshot of the code at that point.
+
+## Build and test
+
+```bash
+pip install pytest
+chmod +x run_tests.sh
+./run_tests.sh                      # test every day
+cd day-01-depgraph && pytest -v     # test a single day
+```
+
+Each day's README has its own exact commands. Python 3.9+ is assumed (for built-in generic types like `dict[str, ...]` and `set[str]`); the metadata day may need 3.11+ if it uses `tomllib`.
+
+## Why this exists
+
+Reading about dependency resolvers is not the same as writing one. This repo is the record of building one, a layer at a time, starting from a plain graph class.
+
+## Author
+
+Mohammad Thoriq
+https://www.linkedin.com/in/mohammad-thoriq-344a0031a/
