@@ -30,7 +30,7 @@ The plan is a rough guide. The order may change depending on what each day teach
 | Day | Module | What it covers | Status |
 |-----|--------|----------------|--------|
 | 01 | [`depgraph`](day-01-depgraph/) | Graph class, parser for `package: dep1, dep2` | ✅ Done |
-| 02 | `toposort` | Install order via Kahn's algorithm or DFS | ⬜ Planned |
+| 02 | [`toposort`](day-02-toposort/) | Install order (Kahn's algorithm) and cycle detection (DFS) | ✅ Done |
 | 03 | `cycles` | Cycle detection with full path reporting | ⬜ Planned |
 | 04 | `versions` | Version constraint parsing and satisfaction | ⬜ Planned |
 | 05 | `metadata` | Read simple package metadata from files | ⬜ Planned |
