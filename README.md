@@ -1,6 +1,6 @@
 # Python-daily
 
-One Python module per day, building toward a **dependency resolver**: graphs, topological sort, cycle detection, version constraints, and package metadata parsing. Practice for Linux and packaging engineering.
+One Python module per day, building toward a dependency resolver: graphs, topological sort, cycle detection, version constraints, and package metadata parsing. Python tooling for Linux systems work — automation, dependency resolution, and packaging. Companion to C-daily, which covers systems programming and kernel interfaces.
 
 Unlike a collection of independent scripts, these entries build on each other: Day 2 extends Day 1's graph, Day 3 uses Day 2's sort, and so on. Each day ships a module, a pytest test file, and a README, and the code compounds over the series.
 
@@ -31,8 +31,8 @@ The plan is a rough guide. The order may change depending on what each day teach
 |-----|--------|----------------|--------|
 | 01 | [`depgraph`](day-01-depgraph/) | Graph class, parser for `package: dep1, dep2` | ✅ Done |
 | 02 | [`toposort`](day-02-toposort/) | Install order (Kahn's algorithm) and cycle detection (DFS) | ✅ Done |
-| 03 | `cycles` | Cycle detection with full path reporting | ⬜ Planned |
-| 04 | `versions` | Version constraint parsing and satisfaction | ⬜ Planned |
+| 03 | `versioncore` | Version string parsing (`1.2.3`, `2.0.0rc1`) and comparison | ⬜ Planned |
+| 04 | `constraints` | Parse `pkg >= 1.2, < 2.0` and check satisfaction | ⬜ Planned |
 | 05 | `metadata` | Read simple package metadata from files | ⬜ Planned |
 
 
