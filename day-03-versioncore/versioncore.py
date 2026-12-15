@@ -92,4 +92,109 @@ class Version:
             raise ValueError(f"invalid version: {text!r}")
 
         release_str = m.group("release")
-        parts = [int(p
+        parts = [int(p) for p in release_str.split(".")]
+        # Strip trailing zeros (1.0 == 1.0.0)
+        while len(parts) > 1 and parts[-1] == 0:
+            parts.pop()
+        release = tuple(parts)
+
+        prelabel = m.group("prelabel")
+        if prelabel:
+            label = prelabel.lower()
+            number = int(m.group("prenum") or 0)
+            pre = (label, number)
+        else:
+            pre = None
+
+        return cls(release=release, pre=pre)
+
+    # ---- comparison ----
+
+    def _compare_key(self) -> tuple:
+        """Return a sortable key.
+
+        This is what ``__lt__`` uses. The key layout:
+
+        (release, is_final, pre_key)
+
+        - ``release`` compares numerically, missing components as 0.
+        - ``is_final``: 0 for a pre-release, 1 for a final release.
+          So a pre-release sorts before its corresponding final
+          (``1.0.0rc1 < 1.0.0``).
+        - ``pre_key``: ``(order, number)`` for pre-releases. The
+          order maps alpha < beta < rc. For finals this is unused
+          (they all have ``is_final=1`` and no pre_key).
+        """
+        # Pad the shorter release tuple to the same length as the
+        # longer one, so 1.0 == 1.0.0 compares equal.
+        release = self.release
+        is_final = 1 if self.pre is None else 0
+        if self.pre is None:
+            pre_key = (0, 0)   # ignored when is_final=1
+        else:
+            label, number = self.pre
+            order = _PRE_ORDER.get(label, _PRE_ORDER["rc"])
+            pre_key = (order, number)
+        return (release, is_final, pre_key)
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Version):
+            return NotImplemented
+        # Align release tuple lengths for comparison
+        a = self.release
+        b = other.release
+        n = max(len(a), len(b))
+        a_pad = a + (0,) * (n - len(a))
+        b_pad = b + (0,) * (n - len(b))
+        ka = (a_pad, 1 if self.pre is None else 0,
+              0 if self.pre is None else _PRE_ORDER.get(self.pre[0], 99),
+              0 if self.pre is None else self.pre[1])
+        kb = (b_pad, 1 if other.pre is None else 0,
+              0 if other.pre is None else _PRE_ORDER.get(other.pre[0], 99),
+              0 if other.pre is None else other.pre[1])
+        return ka < kb
+
+    def __le__(self, other: object) -> bool:
+        return self == other or self < other
+
+    def __gt__(self, other: object) -> bool:
+        if not isinstance(other, Version):
+            return NotImplemented
+        return other < self
+
+    def __ge__(self, other: object) -> bool:
+        return self == other or self > other
+
+    def __str__(self) -> str:
+        s = ".".join(str(p) for p in self.release)
+        if self.pre is not None:
+            label, number = self.pre
+            s += f"{label}{number}"
+        return s
+
+
+# --- Convenience functions ----------------------------------------
+
+
+def parse_version(text: str) -> Version:
+    """Convenience wrapper around :meth:`Version.parse`."""
+    return Version.parse(text)
+
+
+def compare_versions(a: str, b: str) -> int:
+    """Compare two version strings.
+
+    Returns -1 if ``a < b``, 0 if ``a == b``, +1 if ``a > b``.
+    """
+    va = Version.parse(a)
+    vb = Version.parse(b)
+    if va < vb:
+        return -1
+    if vb < va:
+        return 1
+    return 0
+
+
+def sort_versions(versions: Iterable[str]) -> list[str]:
+    """Sort version strings in ascending order."""
+    return sorted(versions, key=Version.parse)
