@@ -3,7 +3,6 @@
 import pytest
 
 from constraints import (
-    Comparator if False else None,  # placeholder to avoid import issue
     Constraint,
     ConstraintError,
     Version,
@@ -65,9 +64,7 @@ class TestConstraintParse:
         with pytest.raises(ConstraintError):
             Constraint.parse(">= not-a-version")
 
-    def test_empty_comparator_in_list_raises(self) -> None:
-        # Trailing comma: ">= 1.2," — the empty piece is skipped
-        # in the current implementation. Verify that behavior.
+    def test_trailing_comma_tolerated(self) -> None:
         c = Constraint.parse(">= 1.2,")
         assert len(c.comparators) == 1
 
@@ -106,7 +103,7 @@ class TestConstraintSatisfied:
     def test_eq(self) -> None:
         c = Constraint.parse("== 1.5.0")
         assert c.satisfied_by(Version.parse("1.5.0"))
-        assert c.satisfied_by(Version.parse("1.5"))    # trailing zero
+        assert c.satisfied_by(Version.parse("1.5"))
         assert not c.satisfied_by(Version.parse("1.5.1"))
 
     def test_ne(self) -> None:
@@ -126,11 +123,8 @@ class TestConstraintSatisfied:
 
     def test_prerelease_against_range(self) -> None:
         c = Constraint.parse(">= 1.0.0, < 2.0.0")
-        # 1.5.0 is in range; 1.5.0rc1 is less than 1.5.0 (per Day 3),
-        # so also less than 2.0.0 and >= 1.0.0. Both should match.
         assert c.satisfied_by(Version.parse("1.5.0"))
         assert c.satisfied_by(Version.parse("1.5.0rc1"))
-        # 1.0.0rc1 is less than 1.0.0, so < 1.0.0 fails the >= clause.
         assert not c.satisfied_by(Version.parse("1.0.0rc1"))
 
 
