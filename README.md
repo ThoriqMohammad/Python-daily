@@ -32,7 +32,7 @@ The plan is a rough guide. The order may change depending on what each day teach
 | 01 | [`depgraph`](day-01-depgraph/) | Graph class, parser for `package: dep1, dep2` | ✅ Done |
 | 02 | [`toposort`](day-02-toposort/) | Install order (Kahn's algorithm) and cycle detection (DFS) | ✅ Done |
 | 03 | [`versioncore`](day-03-versioncore/) | Version string parsing and comparison | ✅ Done |
-| 04 | `constraints` | Parse `pkg >= 1.2, < 2.0` and check satisfaction | ⬜ Planned |
+| 04 | [`constraints`](day-04-constraints/) | Version constraint parsing and satisfaction | ✅ Done |
 | 05 | `metadata` | Read simple package metadata from files | ⬜ Planned |
 
 ## Structure
