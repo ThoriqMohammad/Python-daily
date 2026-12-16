@@ -33,7 +33,7 @@ The plan is a rough guide. The order may change depending on what each day teach
 | 02 | [`toposort`](day-02-toposort/) | Install order (Kahn's algorithm) and cycle detection (DFS) | ✅ Done |
 | 03 | [`versioncore`](day-03-versioncore/) | Version string parsing and comparison | ✅ Done |
 | 04 | [`constraints`](day-04-constraints/) | Version constraint parsing and satisfaction | ✅ Done |
-| 05 | `metadata` | Read simple package metadata from files | ⬜ Planned |
+| 05 | [`metadata`](day-05-metadata/) | Package metadata parsing and graph integration | ✅ Done |
 
 ## Structure
 
