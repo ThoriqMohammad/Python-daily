@@ -137,4 +137,5 @@ class TestConstraintRepr:
 
     def test_str_multiple(self) -> None:
         c = Constraint.parse(">= 1.2, < 2.0")
-        assert str(c) == ">= 1.2, < 2.0"
+        # Version normalizes trailing zeros: 2.0 -> 2
+        assert str(c) == ">= 1.2, < 2"

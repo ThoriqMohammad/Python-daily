@@ -357,8 +357,8 @@ def resolve(
     assignment: dict[str, PackageMetadata] = {}
     # Constraints imposed by assigned packages on their
     # dependencies. Key: package name. Value: list of
-    # (requirer, Constraint) pairs.
-    constraints: dict[str, list[tuple[str, Constraint]]] = {}
+    # (requirer, Constraint) pairs. Root starts unconstrained.
+    constraints: dict[str, list[tuple[str, Constraint]]] = {root: []}
 
     def _satisfies_all(name: str, meta: PackageMetadata) -> bool:
         """Does ``meta`` satisfy all constraints on ``name``?"""
@@ -367,37 +367,46 @@ def resolve(
                 return False
         return True
 
-    def _resolve(name: str) -> None:
-        if name in assignment:
-            return
+    def _search() -> bool:
+        # Pick any required but unassigned package. Searching
+        # globally (not per-dependency) is what lets a late
+        # constraint force backtracking over an earlier choice.
+        name = next(
+            (n for n in constraints if n not in assignment), None
+        )
+        if name is None:
+            return True
         if name not in pool:
-            raise ResolutionError(f"no versions available for {name!r}")
+            return False
         for meta in pool[name]:
             if not _satisfies_all(name, meta):
                 continue
-            # Try this version
             assignment[name] = meta
-            # Add its constraints on dependencies
-            added: list[tuple[str, int]] = []
+            added: list[str] = []
+            ok = True
             for dep in meta.dependencies:
-                constraints.setdefault(dep.name, []).append((name, dep.constraint))
-                added.append((dep.name, len(constraints[dep.name]) - 1))
-            try:
-                for dep in meta.dependencies:
-                    _resolve(dep.name)
-                return   # success
-            except ResolutionError:
-                # Backtrack: remove this assignment and constraints
-                del assignment[name]
-                for dep_name, idx in reversed(added):
-                    constraints[dep_name].pop(idx)
-                    if not constraints[dep_name]:
-                        del constraints[dep_name]
-                continue
-        # No version worked
-        raise ResolutionError(f"no satisfying version for {name!r}")
+                constraints.setdefault(dep.name, []).append(
+                    (name, dep.constraint)
+                )
+                added.append(dep.name)
+                # A new constraint may contradict a package
+                # that is already assigned.
+                chosen = assignment.get(dep.name)
+                if chosen is not None and not dep.constraint.satisfied_by(
+                    chosen.version
+                ):
+                    ok = False
+            if ok and _search():
+                return True
+            del assignment[name]
+            for dep_name in reversed(added):
+                constraints[dep_name].pop()
+                if not constraints[dep_name] and dep_name != root:
+                    del constraints[dep_name]
+        return False
 
-    _resolve(root)
+    if not _search():
+        raise ResolutionError(f"no satisfying assignment for {root!r}")
 
     # Compute install order via topological sort
     graph = to_graph(assignment.values())
