@@ -35,6 +35,7 @@ The plan is a rough guide. The order may change depending on what each day teach
 | 04 | [`constraints`](day-04-constraints/) | Version constraint parsing and satisfaction | ✅ Done |
 | 05 | [`metadata`](day-05-metadata/) | Package metadata parsing and graph integration | ✅ Done |
 | 06 | [`resolver`](day-06-resolver/) | Backtracking version resolution satisfying all constraints | ✅ Done |
+| 07 | [`better_errors`](day-07-better-errors/) | Conflict reporting with requirer and version context | ✅ Done |
 
 ## Structure
 
