@@ -36,6 +36,7 @@ The plan is a rough guide. The order may change depending on what each day teach
 | 05 | [`metadata`](day-05-metadata/) | Package metadata parsing and graph integration | ✅ Done |
 | 06 | [`resolver`](day-06-resolver/) | Backtracking version resolution satisfying all constraints | ✅ Done |
 | 07 | [`better_errors`](day-07-better-errors/) | Conflict reporting with requirer and version context | ✅ Done |
+| 08 | [`cycle_detection`](day-08-cycle-detection/) | Pre-pass cycle detection with clear error messages | ✅ Done |
 
 ## Structure
 
