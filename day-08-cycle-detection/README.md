@@ -21,7 +21,7 @@ Or from the repo root:
 ./run_tests.sh
 ```
 
-Python 3.9+ is assumed.
+Python 3.10+ is assumed.
 
 ## How it works
 
@@ -145,7 +145,7 @@ appropriate.
 
 ## Tests
 
-`pytest -v` runs 18 tests across four classes.
+`pytest -v` runs 16 tests across four classes.
 
 | Test | What it verifies |
 |------|------------------|
@@ -298,7 +298,7 @@ conservative behavior: if a cycle exists in *any* version,
   in any version).** This is intentional. If you want
   precise checking (only cycles in actually-used
   versions), you need a different algorithm.
-- **Python 3.9+.** Uses modern generic type syntax.
+- **Python 3.10+.** Uses modern generic type syntax.
 - **`pytest` is installed.** No other third-party
   dependencies.
 - **No performance claims.** The pre-pass is O(packages
