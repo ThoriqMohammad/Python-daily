@@ -175,6 +175,16 @@ tries higher versions first.
   the resolver's recursion, and it has the same effect
   (the resolver iterates in sorted order).
 
+- **A Day 6 bug surfaced here.** The copied resolver
+  returned early for already-assigned packages without
+  rechecking new constraints, and its recursion finished
+  one dependency before starting the next, so a late
+  constraint could not force an earlier choice to change.
+  `test_highest_first_backtracks_on_conflict` caught it:
+  `x = 3.0` was picked despite `x < 3.0`. The resolver
+  here now processes a work list and rechecks assigned
+  packages, so backtracking is truly chronological.
+
 - **`apply_preference` returns a new pool.** The original
   is not modified. This is a functional-style design:
   the caller can hold the original pool and try different

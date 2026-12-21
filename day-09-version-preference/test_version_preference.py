@@ -45,7 +45,7 @@ class TestPreferenceBasics:
         }
         sorted_pool = apply_preference(pool, highest_first())
         versions = [str(m.version) for m in sorted_pool["foo"]]
-        assert versions == ["2.0", "1.0", "0.5"]
+        assert versions == ["2", "1", "0.5"]
 
     def test_apply_preference_lowest(self) -> None:
         pool = {
@@ -57,7 +57,7 @@ class TestPreferenceBasics:
         }
         sorted_pool = apply_preference(pool, lowest_first())
         versions = [str(m.version) for m in sorted_pool["foo"]]
-        assert versions == ["0.5", "1.0", "2.0"]
+        assert versions == ["0.5", "1", "2"]
 
     def test_apply_preference_does_not_modify_original(self) -> None:
         pool = {

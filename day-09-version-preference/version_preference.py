@@ -368,8 +368,20 @@ def resolve(
                 return False
         return True
 
-    def _resolve(name: str, stack: list[str]) -> None:
+    def _resolve_all(names: list[str], stack: list[str]) -> None:
+        if not names:
+            return
+        name, rest = names[0], names[1:]
         if name in assignment:
+            if not _satisfies_all(name, assignment[name]):
+                raise ConflictError(Conflict(
+                    package=name,
+                    constraints=tuple(constraints.get(name, [])),
+                    available_versions=tuple(
+                        m.version for m in pool.get(name, [])
+                    ),
+                ))
+            _resolve_all(rest, stack)
             return
         if name not in pool:
             raise ResolutionError(
@@ -386,8 +398,8 @@ def resolve(
                 constraints.setdefault(dep.name, []).append(cs)
                 added.append((dep.name, len(constraints[dep.name]) - 1))
             try:
-                for dep in meta.dependencies:
-                    _resolve(dep.name, stack + [name])
+                dep_names = [dep.name for dep in meta.dependencies]
+                _resolve_all(dep_names + rest, stack + [name])
                 return
             except ConflictError:
                 del assignment[name]
@@ -396,15 +408,13 @@ def resolve(
                     if not constraints[dep_name]:
                         del constraints[dep_name]
                 continue
-        all_constraints = tuple(constraints.get(name, []))
-        all_versions = tuple(m.version for m in pool.get(name, []))
         raise ConflictError(Conflict(
             package=name,
-            constraints=all_constraints,
-            available_versions=all_versions,
+            constraints=tuple(constraints.get(name, [])),
+            available_versions=tuple(m.version for m in pool.get(name, [])),
         ))
 
-    _resolve(root, [])
+    _resolve_all([root], [])
     graph = to_graph(assignment.values())
     order = _topological_order(graph)
     return Resolution(assignment=assignment, install_order=order)
