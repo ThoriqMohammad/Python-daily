@@ -37,6 +37,7 @@ The plan is a rough guide. The order may change depending on what each day teach
 | 06 | [`resolver`](day-06-resolver/) | Backtracking version resolution satisfying all constraints | ✅ Done |
 | 07 | [`better_errors`](day-07-better-errors/) | Conflict reporting with requirer and version context | ✅ Done |
 | 08 | [`cycle_detection`](day-08-cycle-detection/) | Pre-pass cycle detection with clear error messages | ✅ Done |
+| 09 | [`version_preference`](day-09-version-preference/) | Highest-first and lowest-first preference policies | ✅ Done |
 
 ## Structure
 
