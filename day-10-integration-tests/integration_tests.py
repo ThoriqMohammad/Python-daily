@@ -366,54 +366,64 @@ def resolve(
 ) -> Resolution:
     assignment: dict[str, PackageMetadata] = {}
     constraints: dict[str, list[ConstraintSource]] = {}
+    required: list[str] = [root]
 
     def _satisfies_all(name: str, meta: PackageMetadata) -> bool:
-        for cs in constraints.get(name, []):
-            if not cs.constraint.satisfied_by(meta.version):
-                return False
-        return True
+        return all(
+            cs.constraint.satisfied_by(meta.version)
+            for cs in constraints.get(name, [])
+        )
 
-    def _resolve(name: str, stack: list[str]) -> None:
-        if name in assignment:
-            return
-        if name not in pool:
-            raise ResolutionError(
-                f"no versions available for {name!r} "
-                f"(required by {stack[-1] if stack else 'root'!r})"
-            )
-        for meta in pool[name]:
-            if not _satisfies_all(name, meta):
-                continue
-            assignment[name] = meta
-            added: list[tuple[str, int]] = []
-            for dep in meta.dependencies:
-                cs = ConstraintSource(requirer=name, constraint=dep.constraint)
-                constraints.setdefault(dep.name, []).append(cs)
-                added.append((dep.name, len(constraints[dep.name]) - 1))
-            try:
-                for dep in meta.dependencies:
-                    _resolve(dep.name, stack + [name])
-                return
-            except ConflictError:
-                del assignment[name]
-                for dep_name, idx in reversed(added):
-                    constraints[dep_name].pop(idx)
-                    if not constraints[dep_name]:
-                        del constraints[dep_name]
-                continue
-        all_constraints = tuple(constraints.get(name, []))
-        all_versions = tuple(m.version for m in pool.get(name, []))
-        raise ConflictError(Conflict(
+    def _conflict(name: str) -> ConflictError:
+        return ConflictError(Conflict(
             package=name,
-            constraints=all_constraints,
-            available_versions=all_versions,
+            constraints=tuple(constraints.get(name, [])),
+            available_versions=tuple(m.version for m in pool.get(name, [])),
         ))
 
-    _resolve(root, [])
+    def _search() -> None:
+        pending = next((n for n in required if n not in assignment), None)
+        if pending is None:
+            return
+        if pending not in pool:
+            raise ResolutionError(f"no versions available for {pending!r}")
+        candidates = [m for m in pool[pending] if _satisfies_all(pending, m)]
+        if not candidates:
+            raise _conflict(pending)
+        last_error: ConflictError | None = None
+        for meta in candidates:
+            assignment[pending] = meta
+            added: list[str] = []
+            added_required: list[str] = []
+            for dep in meta.dependencies:
+                constraints.setdefault(dep.name, []).append(
+                    ConstraintSource(requirer=pending, constraint=dep.constraint)
+                )
+                added.append(dep.name)
+                if dep.name not in required:
+                    required.append(dep.name)
+                    added_required.append(dep.name)
+            try:
+                for name, chosen in assignment.items():
+                    if not _satisfies_all(name, chosen):
+                        raise _conflict(name)
+                _search()
+                return
+            except ConflictError as e:
+                last_error = e
+                del assignment[pending]
+                for dep_name in reversed(added):
+                    constraints[dep_name].pop()
+                    if not constraints[dep_name]:
+                        del constraints[dep_name]
+                for dep_name in added_required:
+                    required.remove(dep_name)
+        raise last_error if last_error is not None else _conflict(pending)
+
+    _search()
     graph = to_graph(assignment.values())
     order = _topological_order(graph)
     return Resolution(assignment=assignment, install_order=order)
-
 
 def _topological_order(graph: DependencyGraph) -> list[str]:
     in_degree: dict[str, int] = {}
@@ -611,7 +621,7 @@ def run_scenarios() -> list[ScenarioResult]:
         except ConflictError as e:
             # Check the error message mentions the conflict
             msg = str(e)
-            ok = ("x" in msg and "app" in msg and "5.0" in msg)
+            ok = ("x" in msg and "app" in msg and ">= 5" in msg)
             results.append(ScenarioResult(
                 name="unsatisfiable_conflict",
                 passed=ok,

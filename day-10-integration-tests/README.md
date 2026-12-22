@@ -82,7 +82,7 @@ app → x >= 5.0
 
 `x` has versions 1.0 and 2.0. No version satisfies `>= 5.0`.
 Should raise `ConflictError` with a message mentioning `x`,
-`app`, and `5.0` (requirer name, package name, constraint).
+`app`, and `>= 5` (requirer name, package name, constraint).
 
 **4. `cycle_detection`**
 
@@ -148,7 +148,7 @@ independently.
 
 ## Tests
 
-`pytest -v` runs 7 tests across two classes.
+`pytest -v` runs 8 tests across two classes.
 
 | Test | What it verifies |
 |------|------------------|
@@ -179,7 +179,7 @@ which one.
 
 - **Scenario 3 (unsatisfiable) expects a `ConflictError`.**
   The try/except catches it, inspects the message for
-  expected substrings ("x", "app", "5.0"), and records
+  expected substrings ("x", "app", ">= 5"), and records
   the result. If the resolver *doesn't* raise (a bug),
   the scenario fails with "expected ConflictError, got
   success". If it raises the wrong exception type (e.g.,
@@ -344,14 +344,41 @@ which one.
   matching on error messages.** This is brittle —
   if the message format changes (e.g., "can't satisfy"
   instead of "cannot satisfy"), tests could fail.
-  The substring checks are minimal ("x", "app", "5.0"
+  The substring checks are minimal ("x", "app", ">= 5"
   in Scenario 3), which are unlikely to change. But
   a more robust approach would check structured
   data (e.g., `exc_info.value.conflict.package == "x"`)
   instead of string matching.
 
+## Bugs found by integration tests
+
+Three latent bugs surfaced only when features composed.
+Earlier days are left untouched, per the copy-per-day
+convention; the fixes live in this day's copy.
+
+1. **Already-assigned packages were never re-checked.**
+   If `x` was resolved before a later requirer added a
+   constraint on it, the new constraint was silently
+   ignored (`x=3` survived `x < 3.0`).
+2. **The resolver could not backtrack to a sibling
+   choice.** The old depth-first walk finished `x`
+   before visiting `y`, so when `y` failed there was
+   no way to retry `x` with a lower version. The
+   search now picks one unassigned required package
+   at a time and recurses, so failure unwinds to the
+   most recent choice.
+3. **Conflict errors were masked by the parent.**
+   When a dependency failed, the parent caught the
+   `ConflictError`, exhausted its own candidates, and
+   raised a fresh conflict about itself, losing the
+   original requirer info.
+
+A fourth, smaller find: `Version.parse("5.0")` renders
+as `5`, so Scenario 3 checks for `">= 5"` in the error
+message, not `"5.0"`.
+
 ## Commit message
 
 ```
-Day 10: integration_tests — end-to-end scenarios combining Days 1-9
+Day 10: integration_tests — end-to-end scenarios; fix sibling backtracking and masked conflicts
 ```
