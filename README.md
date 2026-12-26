@@ -38,6 +38,11 @@ The plan is a rough guide. The order may change depending on what each day teach
 | 07 | [`better_errors`](day-07-better-errors/) | Conflict reporting with requirer and version context | ✅ Done |
 | 08 | [`cycle_detection`](day-08-cycle-detection/) | Pre-pass cycle detection with clear error messages | ✅ Done |
 | 09 | [`version_preference`](day-09-version-preference/) | Highest-first and lowest-first preference policies | ✅ Done |
+| 10 | [`integration_tests`](day-10-integration-tests/) | End-to-end scenarios combining Days 1-9 | ✅ Done |
+| 11 | [`lockfile`](day-11-lockfile/) | Write/read lockfiles for reproducible installs | ✅ Done |
+| 12 | [`lockfile_diff`](day-12-lockfile-diff/) | Compare two lockfiles, report added/removed/upgraded/downgraded | ✅ Done |
+| 13 | [`version_pin`](day-13-version-pin/) | Force specific versions, strict pins, check_pins | ✅ Done |
+| 14 | [`install_simulator`](day-14-install-simulator/) | Dry-run install plan, missing package/version detection | ✅ Done |
 
 ## Structure
 
