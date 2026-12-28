@@ -44,6 +44,7 @@ The plan is a rough guide. The order may change depending on what each day teach
 | 13 | [`version_pin`](day-13-version-pin/) | Force specific versions, strict pins, check_pins | ✅ Done |
 | 14 | [`install_simulator`](day-14-install-simulator/) | Dry-run install plan, missing package/version detection | ✅ Done |
 | 15 | [`resolver_cli`](day-15-resolver-cli/) | CLI: resolve, diff, simulate, pin | ✅ Done |
+| 16 | [`pool_loader`](day-16-pool-loader/)
 
 ## Structure
 
