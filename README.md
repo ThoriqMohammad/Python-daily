@@ -46,6 +46,7 @@ The plan is a rough guide. The order may change depending on what each day teach
 | 15 | [`resolver_cli`](day-15-resolver-cli/) | CLI: resolve, diff, simulate, pin | ✅ Done |
 | 16 | [`pool_loader`](day-16-pool-loader/) | Load pools from text, JSON, or directory | ✅ Done |
 | 17 | [`resolver_cli_v2`](day-17-resolver-cli-v2/) | CLI using pool_loader (text, JSON, directory) | ✅ Done |
+| 18 | [`resolver_api`](day-18-resolver-api/) | HTTP API (stdlib http.server, JSON) | ✅ Done |
 
 ## Structure
 
