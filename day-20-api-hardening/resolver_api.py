@@ -1229,6 +1229,294 @@ class ResolverHandler(BaseHTTPRequestHandler):
 
         self._send_error_json(404, f"unknown endpoint: {path}")
 
+# --- Day 20 additions: API hardening ---------------------------
+#
+# Day 18 wrapped the resolver in HTTP. Day 20 hardens that
+# layer. The resolver logic above is unchanged; only the
+# HTTP boundary gets stricter:
+#
+#   - Every request gets a JSON response, even on a server
+#     bug (500, not a dropped connection).
+#   - Invalid input is rejected with 400, never guessed at.
+#     In particular, an unknown "prefer" value used to fall
+#     through to lowest_first() silently.
+#   - Status codes mean something: 400 bad input, 404 unknown
+#     endpoint, 405 wrong method, 413 body too large,
+#     415 wrong Content-Type, 500 server bug.
+#   - Request bodies are size-capped before being read.
+#
+# This error contract is what Day 21 (resilient client)
+# builds on: a client can only decide whether to retry if
+# the server distinguishes "your fault" (4xx) from
+# "my fault" (5xx).
+#
+# Known limitation, deliberately not fixed here:
+# /load-pool?path=... and "pool_path" read arbitrary paths
+# on the server's filesystem. Restricting that needs a
+# design decision (which directory is allowed?) and gets
+# its own day.
+
+MAX_BODY_BYTES = 1_000_000
+
+class HttpError(Exception):
+    """An error that maps directly onto an HTTP response."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+def _resolution_to_json(resolution: Resolution) -> dict:
+    assignment = {}
+    for name, meta in resolution.assignment.items():
+        assignment[name] = {
+            "version": str(meta.version),
+            "dependencies": [str(d) for d in meta.dependencies],
+        }
+    return {
+        "install_order": list(resolution.install_order),
+        "assignment": assignment,
+    }
+
+def _diff_to_json(diff: LockfileDiff) -> dict:
+    changed = []
+    for c in diff.changed:
+        changed.append({
+            "name": c.name,
+            "kind": c.kind,
+            "old_version": str(c.old_version) if c.old_version else None,
+            "new_version": str(c.new_version) if c.new_version else None,
+        })
+    return {
+        "added": list(diff.added),
+        "removed": list(diff.removed),
+        "changed": changed,
+    }
+
+def _sim_to_json(sim: SimulatedInstall) -> dict:
+    return {
+        "install_order": [
+            {"name": name, "version": str(version)}
+            for name, version in sim.install_order
+        ],
+        "missing_packages": list(sim.missing_packages),
+        "missing_versions": [
+            {"name": name, "version": str(version)}
+            for name, version in sim.missing_versions
+        ],
+        "dangling_deps": [
+            {"package": pkg, "dep": dep_name}
+            for pkg, dep_name in sim.dangling_deps
+        ],
+        "is_clean": sim.is_clean(),
+    }
+
+def _parse_pool_from_request(body: dict) -> dict[str, list[PackageMetadata]]:
+    """Parse a pool from a JSON request body.
+
+    Exactly one of "pool" (inline list) or "pool_path"
+    (server-side path) must be present. Day 18 silently
+    preferred "pool" when both were sent; Day 20 rejects
+    the ambiguity, matching what the Day 19 client already
+    enforces on its side.
+    """
+    has_pool = "pool" in body
+    has_path = "pool_path" in body
+    if has_pool and has_path:
+        raise HttpError(400, "send only one of 'pool' and 'pool_path'")
+    if has_pool:
+        pool_list = body["pool"]
+        if not isinstance(pool_list, list):
+            raise HttpError(400, "'pool' must be a list")
+        try:
+            loaded = load_pool_from_json(
+                json.dumps(pool_list), source="<request>")
+        except PoolLoadError as e:
+            raise HttpError(400, str(e)) from e
+        return loaded.pool
+    if has_path:
+        pool_path = body["pool_path"]
+        if not isinstance(pool_path, str) or not pool_path:
+            raise HttpError(400, "'pool_path' must be a non-empty string")
+        try:
+            loaded = load_pool(pool_path)
+        except PoolLoadError as e:
+            raise HttpError(400, str(e)) from e
+        return loaded.pool
+    raise HttpError(400, "request must include 'pool' or 'pool_path'")
+
+def _require_str(body: dict, field: str) -> str:
+    value = body.get(field)
+    if not isinstance(value, str) or not value.strip():
+        raise HttpError(400, f"'{field}' must be a non-empty string")
+    return value
+
+def _parse_preference(body: dict) -> VersionPreference:
+    prefer = body.get("prefer", "highest")
+    if prefer == "highest":
+        return highest_first()
+    if prefer == "lowest":
+        return lowest_first()
+    raise HttpError(
+        400, f"'prefer' must be 'highest' or 'lowest', got {prefer!r}")
+
+class ResolverHandler(BaseHTTPRequestHandler):
+    """HTTP request handler for the resolver API."""
+
+    def log_message(self, format, *args):
+        sys.stderr.write(f"[api] {self.address_string()} - {format % args}\n")
+
+    # -- response helpers --------------------------------------
+
+    def _send_json(self, status: int, data: dict) -> None:
+        body = json.dumps(data, indent=2).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def _send_error_json(self, status: int, message: str) -> None:
+        self._send_json(status, {"error": message})
+
+    # -- request helpers ---------------------------------------
+
+    def _read_json_body(self) -> dict:
+        content_type = self.headers.get("Content-Type", "")
+        if content_type and "application/json" not in content_type:
+            raise HttpError(
+                415, f"Content-Type must be application/json, "
+                     f"got {content_type!r}")
+        raw_length = self.headers.get("Content-Length")
+        if raw_length is None:
+            raise HttpError(400, "missing Content-Length")
+        try:
+            length = int(raw_length)
+        except ValueError:
+            raise HttpError(
+                400, f"invalid Content-Length: {raw_length!r}") from None
+        if length < 0:
+            raise HttpError(400, "negative Content-Length")
+        if length > MAX_BODY_BYTES:
+            raise HttpError(
+                413, f"request body too large "
+                     f"({length} bytes, max {MAX_BODY_BYTES})")
+        if length == 0:
+            raise HttpError(400, "empty request body")
+        raw = self.rfile.read(length)
+        try:
+            body = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            raise HttpError(400, f"invalid JSON: {e}") from e
+        if not isinstance(body, dict):
+            raise HttpError(
+                400, f"request body must be a JSON object, "
+                     f"got {type(body).__name__}")
+        return body
+
+    # -- dispatch ----------------------------------------------
+    # Every handler funnels through _dispatch so that no
+    # exception can escape and drop the connection. Known
+    # errors keep their status; anything else is a 500 with
+    # a generic message (details go to stderr, not to the
+    # client, so internals do not leak).
+
+    def _dispatch(self, handler) -> None:
+        try:
+            handler()
+        except HttpError as e:
+            self._send_error_json(e.status, e.message)
+        except (ValueError, PoolLoadError, ResolutionError,
+                CycleError, LockfileError) as e:
+            self._send_error_json(400, str(e))
+        except BrokenPipeError:
+            pass
+        except Exception as e:  # last resort: still answer JSON
+            sys.stderr.write(f"[api] unhandled error: {e!r}\n")
+            try:
+                self._send_error_json(500, "internal server error")
+            except Exception:
+                pass
+
+    def do_GET(self) -> None:
+        self._dispatch(self._handle_get)
+
+    def do_POST(self) -> None:
+        self._dispatch(self._handle_post)
+
+    def _method_not_allowed(self) -> None:
+        self._send_error_json(
+            405, f"method {self.command} not allowed")
+
+    do_PUT = _method_not_allowed
+    do_DELETE = _method_not_allowed
+    do_PATCH = _method_not_allowed
+    do_HEAD = _method_not_allowed
+    do_OPTIONS = _method_not_allowed
+
+    # -- endpoints ---------------------------------------------
+
+    def _handle_get(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+
+        if path == "/health":
+            self._send_json(200, {"status": "ok"})
+            return
+
+        if path == "/load-pool":
+            qs = parse_qs(parsed.query)
+            paths = qs.get("path")
+            if not paths or not paths[0]:
+                raise HttpError(400, "missing 'path' query parameter")
+            try:
+                loaded = load_pool(paths[0])
+            except PoolLoadError as e:
+                raise HttpError(400, str(e)) from e
+            self._send_json(200, {
+                "package_count": loaded.package_count,
+                "version_count": loaded.version_count,
+                "packages": {
+                    name: [str(m.version) for m in versions]
+                    for name, versions in loaded.pool.items()
+                },
+            })
+            return
+
+        raise HttpError(404, f"unknown endpoint: {path}")
+
+    def _handle_post(self) -> None:
+        path = urlparse(self.path).path
+        if path not in ("/resolve", "/diff", "/simulate"):
+            raise HttpError(404, f"unknown endpoint: {path}")
+
+        body = self._read_json_body()
+
+        if path == "/resolve":
+            root = _require_str(body, "root")
+            preference = _parse_preference(body)
+            pool = _parse_pool_from_request(body)
+            resolution = resolve_with_preference(root, pool, preference)
+            self._send_json(200, _resolution_to_json(resolution))
+            return
+
+        if path == "/diff":
+            if "old" not in body or "new" not in body:
+                raise HttpError(400, "missing 'old' or 'new'")
+            old_res = _lockfile_from_dict(body["old"])
+            new_res = _lockfile_from_dict(body["new"])
+            self._send_json(200, _diff_to_json(
+                compute_diff(old_res, new_res)))
+            return
+
+        # path == "/simulate"
+        if "lockfile" not in body:
+            raise HttpError(400, "missing 'lockfile'")
+        lockfile = _lockfile_from_dict(body["lockfile"])
+        pool = _parse_pool_from_request(body)
+        sim = simulate_install(lockfile, pool)
+        self._send_json(200, _sim_to_json(sim))
 
 def _lockfile_from_dict(data: dict) -> Resolution:
     """Parse a lockfile dict (as in the /diff and /simulate
