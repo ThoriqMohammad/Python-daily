@@ -12,10 +12,12 @@ whether retrying makes sense if the server separates
 "your fault" (4xx) from "my fault" (5xx).
 
 ## Run
+
+```
 python resolver_api.py          # port 8080
 python resolver_api.py 9000     # custom port
 pytest -v                       # 20 tests
-
+```
 
 Python 3.10+ (uses `dict[str, ...]` and `X | None`).
 No third-party dependencies except pytest for tests.
@@ -51,7 +53,10 @@ against the Day 19 client:
 ## The error contract
 
 Every error response has the same shape:
+
+```
 {"error": "human-readable message"}
+```
 
 | Status | Meaning | Retry? |
 |--------|---------|--------|
@@ -88,60 +93,106 @@ def _dispatch(self, handler) -> None:
     except Exception as e:
         sys.stderr.write(f"[api] unhandled error: {e!r}\n")
         self._send_error_json(500, "internal server error")
+```
 
-HttpError carries its own status code, so
+`HttpError` carries its own status code, so
 validation code can raise the exact response it
 wants from wherever it detects the problem.
 
-HttpError carries its own status code, so
-validation code can raise the exact response it
-wants from wherever it detects the problem.
-Validation before resolution
-_read_json_body checks, in order: Content-Type,
-presence and sanity of Content-Length, the size
+### Validation before resolution
+
+`_read_json_body` checks, in order: `Content-Type`,
+presence and sanity of `Content-Length`, the size
 cap, JSON syntax, and that the result is an object.
 Only then do endpoint handlers look at fields, using
-_require_str and _parse_preference so type checks
+`_require_str` and `_parse_preference` so type checks
 are not repeated per endpoint.
-pool and pool_path together are now a 400. Day 18
-silently preferred pool; the Day 19 client already
+
+`pool` and `pool_path` together are now a 400. Day 18
+silently preferred `pool`; the Day 19 client already
 rejected sending both, so the server now matches.
-Tests
+
+## Tests
+
 20 tests. The Day 18 tests still pass unchanged in
 spirit, which is the regression check: hardening
-must not break the happy path.Test groupWhat it verifiesHealth, Resolve, Diff, Simulate, LoadPoolDay 18 behaviour preservedtest_unknown_prefer_is_400_not_lowestRegression test for the silent-lowest bugtest_body_must_be_objectA JSON list body is a 400, not a dropped connectiontest_server_bug_is_500_jsonA forced crash still returns JSON, without leaking internalstest_wrong_method_is_405DELETE returns JSON 405, not the default HTML 501test_oversized_body_is_413Size cap enforced before readingOthers404, invalid JSON, empty body, 415, non-string root, pool plus pool_pathTwo testing notes:
-The mock-free approach from Day 18 is kept: a real
-server on an ephemeral port, real HTTP requests.
-Broken input is sent with http.client because
-urllib will not happily send invalid JSON.serve_forever(poll_interval=0.05) matters.
-With the default 0.5 second poll, each test's
-shutdown() waits up to half a second, and 20
-tests took over 10 seconds while doing almost no
-work. With 0.05 they take about a second.Implementation notes
-Versions are canonicalised. Version.parse
-strips trailing zeros, so a pool entry "2.0" comes
-back in the assignment as "2". This is Day 03
-behaviour, unchanged here, but the tests assert
-"2", not "2.0".MAX_BODY_BYTES is a module global so tests can
-monkeypatch it down to 10 bytes instead of sending
-a real megabyte.HEAD returns 405 with no body. _send_json
-suppresses the body for HEAD requests, since a HEAD
-response must not carry one even when it is an error.*_Unknown POST endpoints 404 before reading the
-body.__ No point consuming a megabyte to reject it.Known limitations
-__/load-pool?path=... and pool_path read
-arbitrary paths_* on the server's filesystem. This
-is a real path traversal hole. Fixing it needs a
-decision about which directory pools may live in,
-so it gets its own day rather than being smuggled
-into this one.Single-threaded. HTTPServer, not
-ThreadingHTTPServer. One slow request blocks
-everyone. Fine for a demo, and it keeps the tests
-deterministic.No authentication, no TLS. Localhost only.The resolver itself is untouched, including its
-known late-constraint backtracking weakness. This
-day is about the HTTP boundary only.What you can extend
-Path restriction: serve pools only from one
-configured directory, reject .. escapes.ThreadingHTTPServer: handle requests
-concurrently, then think about what shared state
-that exposes.Request IDs: echo an ID in every response and
-log line, so client and server logs can be matched.Structured logging: JSON log lines instead of
-the current stderr text.Commit messagejavascriptDay 20: api_hardening, error contract, 400/404/405/413/415/500
+must not break the happy path.
+
+| Test group | What it verifies |
+|------------|------------------|
+| Health, Resolve, Diff, Simulate, LoadPool | Day 18 behaviour preserved |
+| `test_unknown_prefer_is_400_not_lowest` | Regression test for the silent-lowest bug |
+| `test_body_must_be_object` | A JSON list body is a 400, not a dropped connection |
+| `test_server_bug_is_500_json` | A forced crash still returns JSON, without leaking internals |
+| `test_wrong_method_is_405` | DELETE returns JSON 405, not the default HTML 501 |
+| `test_oversized_body_is_413` | Size cap enforced before reading |
+| Others | 404, invalid JSON, empty body, 415, non-string `root`, `pool` plus `pool_path` |
+
+Two testing notes:
+
+- The mock-free approach from Day 18 is kept: a real
+  server on an ephemeral port, real HTTP requests.
+  Broken input is sent with `http.client` because
+  `urllib` will not happily send invalid JSON.
+- `serve_forever(poll_interval=0.05)` matters.
+  With the default 0.5 second poll, each test's
+  `shutdown()` waits up to half a second, and 20
+  tests took over 10 seconds while doing almost no
+  work. With 0.05 they take about a second.
+
+## Implementation notes
+
+- **Versions are canonicalised.** `Version.parse`
+  strips trailing zeros, so a pool entry `"2.0"` comes
+  back in the assignment as `"2"`. This is Day 03
+  behaviour, unchanged here, but the tests assert
+  `"2"`, not `"2.0"`.
+
+- **`MAX_BODY_BYTES` is a module global** so tests can
+  monkeypatch it down to 10 bytes instead of sending
+  a real megabyte.
+
+- **HEAD returns 405 with no body.** `_send_json`
+  suppresses the body for HEAD requests, since a HEAD
+  response must not carry one even when it is an error.
+
+- **Unknown POST endpoints 404 before reading the
+  body.** No point consuming a megabyte to reject it.
+
+## Known limitations
+
+- **`/load-pool?path=...` and `pool_path` read
+  arbitrary paths** on the server's filesystem. This
+  is a real path traversal hole. Fixing it needs a
+  decision about which directory pools may live in,
+  so it gets its own day rather than being smuggled
+  into this one.
+
+- **Single-threaded.** `HTTPServer`, not
+  `ThreadingHTTPServer`. One slow request blocks
+  everyone. Fine for a demo, and it keeps the tests
+  deterministic.
+
+- **No authentication, no TLS.** Localhost only.
+
+- **The resolver itself is untouched**, including its
+  known late-constraint backtracking weakness. This
+  day is about the HTTP boundary only.
+
+## What you can extend
+
+- **Path restriction**: serve pools only from one
+  configured directory, reject `..` escapes.
+- **ThreadingHTTPServer**: handle requests
+  concurrently, then think about what shared state
+  that exposes.
+- **Request IDs**: echo an ID in every response and
+  log line, so client and server logs can be matched.
+- **Structured logging**: JSON log lines instead of
+  the current stderr text.
+
+## Commit message
+
+```
+Day 20: api_hardening, error contract, 400/404/405/413/415/500
+```
