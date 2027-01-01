@@ -48,6 +48,7 @@ The plan is a rough guide. The order may change depending on what each day teach
 | 17 | [`resolver_cli_v2`](day-17-resolver-cli-v2/) | CLI using pool_loader (text, JSON, directory) | ✅ Done |
 | 18 | [`resolver_api`](day-18-resolver-api/) | HTTP API (stdlib http.server, JSON) | ✅ Done |
 | 19 | [`http_client`](day-19-http-client/) | Stdlib urllib client for the resolver API | ✅ Done |
+| 20 | [`api_hardening`](day-20-api-hardening/) | Error contract: 400/404/405/413/415/500, always JSON | ✅ Done |
 
 ## Structure
 
